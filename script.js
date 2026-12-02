@@ -55,7 +55,7 @@ function saveAndRender() {
 
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
-    checkbox.checked = todo.completed;
+    checkbox.checked = Boolean(todo.completed);
     checkbox.setAttribute("aria-label", `Mark ${todo.text} ${todo.completed ? "incomplete" : "complete"}`);
     checkbox.addEventListener("change", () => {
       dayTodos[index].completed = checkbox.checked;
@@ -82,6 +82,48 @@ function saveAndRender() {
       }
     });
 
+    const editButton = document.createElement("button");
+    editButton.className = "edit";
+    editButton.textContent = "Edit";
+    editButton.type = "button";
+    editButton.setAttribute("aria-label", `Edit ${todo.text}`);
+    editButton.addEventListener("click", () => {
+      const editor = document.createElement("input");
+      editor.type = "text";
+      editor.value = todo.text;
+      editor.className = "todo-edit-input";
+      editor.setAttribute("aria-label", "Edit task");
+
+      const saveButton = document.createElement("button");
+      saveButton.className = "save-edit";
+      saveButton.textContent = "Save";
+      saveButton.type = "button";
+
+      function saveEdit() {
+        const updatedText = editor.value.trim();
+        if (!updatedText) {
+          editor.focus();
+          return;
+        }
+        dayTodos[index].text = updatedText;
+        saveAndRender();
+      }
+
+      saveButton.addEventListener("click", saveEdit);
+      editor.addEventListener("keydown", event => {
+        if (event.key === "Enter") saveEdit();
+        if (event.key === "Escape") saveAndRender();
+      });
+      editor.addEventListener("blur", event => {
+        if (event.relatedTarget !== saveButton) saveEdit();
+      });
+
+      text.replaceWith(editor);
+      editButton.replaceWith(saveButton);
+      editor.focus();
+      editor.select();
+    });
+
     const deleteButton = document.createElement("button");
     deleteButton.className = "delete";
     deleteButton.textContent = "Delete";
@@ -94,7 +136,7 @@ function saveAndRender() {
       saveAndRender();
     });
 
-    item.append(checkbox, text, deleteButton);
+    item.append(checkbox, text, editButton, deleteButton);
     list.append(item);
   });
 }
