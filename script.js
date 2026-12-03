@@ -3,6 +3,8 @@ const input = document.querySelector("#todo-input");
 const list = document.querySelector("#todo-list");
 const dateInput = document.querySelector("#task-date");
 const dateHeading = document.querySelector("#selected-date-heading");
+const carryButton = document.querySelector("#carry-tasks");
+const carryStatus = document.querySelector("#carry-status");
 
 const legacyStorageKey = "daily-todos";
 const datedStorageKey = "daily-todos-by-date";
@@ -16,14 +18,23 @@ function localDateString(date = new Date()) {
   return `${year}-${month}-${day}`;
 }
 
+function dateFromKey(dateKey) {
+  return new Date(`${dateKey}T12:00:00`);
+}
+
 function selectedDateHeading(dateKey) {
-  const date = new Date(`${dateKey}T12:00:00`);
-  return date.toLocaleDateString(undefined, {
+  return dateFromKey(dateKey).toLocaleDateString(undefined, {
     weekday: "long",
     year: "numeric",
     month: "long",
     day: "numeric"
   });
+}
+
+function nextDateKey(dateKey) {
+  const date = dateFromKey(dateKey);
+  date.setDate(date.getDate() + 1);
+  return localDateString(date);
 }
 
 function currentTodos() {
@@ -45,6 +56,10 @@ function saveAndRender() {
 
   if (dateHeading && dateKey) {
     dateHeading.textContent = selectedDateHeading(dateKey);
+  }
+
+  if (carryButton) {
+    carryButton.disabled = !dayTodos.some(todo => !todo.completed);
   }
 
   list.innerHTML = "";
@@ -143,7 +158,48 @@ function saveAndRender() {
 
 if (dateInput) {
   dateInput.value = dateInput.value || localDateString();
-  dateInput.addEventListener("change", saveAndRender);
+  dateInput.addEventListener("change", () => {
+    carryStatus.textContent = "";
+    saveAndRender();
+  });
+}
+
+if (carryButton) {
+  carryButton.addEventListener("click", () => {
+    const sourceKey = dateInput.value;
+    const destinationKey = nextDateKey(sourceKey);
+    const sourceTodos = todosByDate[sourceKey] || [];
+    const incompleteTodos = sourceTodos.filter(todo => !todo.completed);
+
+    if (incompleteTodos.length === 0) {
+      carryStatus.textContent = "There are no incomplete tasks to carry forward.";
+      return;
+    }
+
+    const destinationTodos = todosByDate[destinationKey] || [];
+    let copied = 0;
+
+    incompleteTodos.forEach(todo => {
+      const alreadyExists = destinationTodos.some(existing =>
+        existing.text.trim().toLowerCase() === todo.text.trim().toLowerCase()
+      );
+
+      if (!alreadyExists) {
+        destinationTodos.push({ text: todo.text, completed: false });
+        copied += 1;
+      }
+    });
+
+    if (copied > 0) {
+      todosByDate[destinationKey] = destinationTodos;
+      persistTodos();
+      carryStatus.textContent = `${copied} incomplete ${copied === 1 ? "task" : "tasks"} copied to ${selectedDateHeading(destinationKey)}.`;
+    } else {
+      carryStatus.textContent = "Those incomplete tasks are already scheduled for tomorrow.";
+    }
+
+    saveAndRender();
+  });
 }
 
 form.addEventListener("submit", event => {
@@ -160,6 +216,7 @@ form.addEventListener("submit", event => {
   }
 
   input.value = "";
+  carryStatus.textContent = "";
   saveAndRender();
 });
 
